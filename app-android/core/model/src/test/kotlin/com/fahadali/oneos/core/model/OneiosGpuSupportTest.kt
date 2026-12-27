@@ -291,6 +291,21 @@ class OneiosGpuSupportTest {
     }
 
     @Test
+    fun snapdragon730gSm7150UsesTheBundledTurnipPreflightWhenAndroidListsVulkan11() {
+        val m51 = Facts("SM-M515F", "m51", "SM7150", "adreno", "", "1.1.0")
+        val a71 = m51.copy(model = "SM-A715F", device = "a71")
+        val m51Port = m51.copy(model = "SM-S911B", device = "dm1q")
+        for (f in listOf(m51, a71, m51Port, m51Port.copy(egl = "", soc = "sm7150"))) {
+            assertEquals(f.toString(), Result.Unknown, OneiosGpuSupport.evaluateIkernel(f))
+        }
+        for (f in listOf(
+            m51.copy(soc = "SM6150"), m51.copy(device = "a71"),
+            m51Port.copy(soc = "SM8550"), m51Port.copy(device = "dm2q"),
+            m51.copy(egl = "mali"), m51.copy(vulkanVersion = "1.0.0"),
+        )) assertTrue(f.toString(), OneiosGpuSupport.evaluateIkernel(f) is Result.Unsupported)
+    }
+
+    @Test
     fun vulkanParsing() {
         assertEquals(1 to 3, OneiosGpuSupport.vulkanOf("1.3.275"))
         assertNull(OneiosGpuSupport.vulkanOf("1"))

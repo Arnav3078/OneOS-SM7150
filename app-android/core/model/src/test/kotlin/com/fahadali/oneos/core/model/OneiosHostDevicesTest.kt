@@ -38,6 +38,12 @@ class OneiosHostDevicesTest {
         val rows = setOf(HostDeviceRow("example", listOf("Other"), listOf("SM8650")))
         assertEquals(OneiosSystem.Offer.LISTED, offer("Other", "other", "SM8650", rows = rows))
         assertEquals(OneiosSystem.Offer.UNAVAILABLE, offer("Other", "other", "different", rows = rows))
+        val s23Rows = setOf(HostDeviceRow("galaxy-s23", listOf("SM-S911"), listOf("SM8550"), takeover = false))
+        assertEquals(OneiosSystem.Offer.AUTOMATIC, offer("SM-M515F", "m51", "SM7150", rows = s23Rows))
+        assertEquals(OneiosSystem.Offer.AUTOMATIC, offer("SM-A715F", "a71", "SM7150", rows = s23Rows))
+        assertEquals(OneiosSystem.Offer.AUTOMATIC, offer("SM-S911B", "dm1q", "SM7150", rows = s23Rows))
+        assertEquals(OneiosSystem.Offer.UNAVAILABLE, offer("SM-S911B", "dm1q", "wrong", rows = s23Rows))
+        assertEquals(OneiosSystem.Offer.UNAVAILABLE, offer("SM-S911B", "dm2q", "SM7150", rows = s23Rows))
         assertEquals(Level.WARN, OneiosSystem.gate(null, true).level)
         assertFalse(OneiosSystem.takeoverTestedOn(null))
         for (engine in OneiosEngine.entries) {

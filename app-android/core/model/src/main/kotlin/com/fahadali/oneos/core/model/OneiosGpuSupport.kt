@@ -241,6 +241,19 @@ object OneiosGpuSupport {
         }
     }
 
+    // Galaxy M51 / A71 (SM7150 / Adreno 618): Android's vendor driver advertises Vulkan 1.1, while
+    // Mesa Turnip supports Adreno 6xx on /dev/kgsl-3d0 (see docs/sm7150.md). Also allow the M51's
+    // One UI port spoof (SM-S911* / dm1q) only when ro.soc.model is SM7150.
+    private fun usesSm7150Turnip(f: Facts): Boolean {
+        if (isMali(f)) return false
+        if (!f.soc.trim().equals("SM7150", ignoreCase = true)) return false
+        val model = f.model.trim().uppercase(Locale.ROOT)
+        val device = f.device.trim().lowercase(Locale.ROOT)
+        return (model.startsWith("SM-M515") && device.startsWith("m51")) ||
+            (model.startsWith("SM-A715") && device.startsWith("a71")) ||
+            (model.startsWith("SM-S911") && device == "dm1q")
+    }
+
     /** Includes hosted-only GPUs and the Vulkan floor for phones that use the system driver. */
     fun evaluateIkernel(f: Facts): Result {
         val base = evaluate(f)
@@ -257,7 +270,7 @@ object OneiosGpuSupport {
         }
         if (vulkanTooOld(f.vulkanVersion) == true) {
             val (major, minor) = vulkanOf(f.vulkanVersion)!!
-            if (major == 1 && minor == 1 && usesS22Turnip(f)) return Result.Unknown
+            if (major == 1 && minor == 1 && (usesS22Turnip(f) || usesSm7150Turnip(f))) return Result.Unknown
             val name = f.gpuRenderer.trim().ifEmpty { f.egl.trim() }.ifEmpty { "GPU" }
             val gpu = listOf(name, f.soc.trim()).filter { it.isNotEmpty() }.joinToString(", ")
             return Result.Unsupported(gpu, Kind.OLD_VULKAN, "$major.$minor")

@@ -272,6 +272,13 @@ object OneiosSystem {
     fun offer(facts: DeviceFacts, devices: Set<HostDeviceRow>?): Offer =
         offer(Profiles.resolve(facts), devices, facts.model, facts.device, facts.socProps.model, facts.abis64)
 
+    // Galaxy M51 One UI port ROMs report SM-S911*/dm1q (S23 IDs) with ro.soc.model=SM7150.
+    // Let that exact SM7150 hardware reach the automatic iKernel + Turnip check.
+    private fun isSm7150PortSpoof(model: String, device: String, soc: String): Boolean =
+        soc.trim().equals("SM7150", ignoreCase = true) &&
+            device.trim().equals("dm1q", ignoreCase = true) &&
+            model.trim().uppercase(Locale.ROOT).startsWith("SM-S911")
+
     internal fun offer(
         resolution: ProfileResolution, devices: Set<HostDeviceRow>?, model: String, device: String, soc: String, abis64: List<String>,
     ): Offer {
@@ -279,8 +286,9 @@ object OneiosSystem {
         if (profile?.enabled == false) return Offer.UNAVAILABLE
         if (offeredOn(profile, devices, model, soc, device)) return Offer.LISTED
         // Do not bypass a rejected variant, an ambiguous match or a narrowly scoped manifest entry.
-        if (resolution.mismatches.isNotEmpty() || devices?.any { it.matches(model) } == true ||
-            profile?.id in setOf(Profiles.ID_A35, Profiles.ID_S_PLUS_8450, Profiles.ID_S_PLUS_9925)
+        val sm7150Spoof = isSm7150PortSpoof(model, device, soc)
+        if (!sm7150Spoof && (resolution.mismatches.isNotEmpty() || devices?.any { it.matches(model) } == true ||
+            profile?.id in setOf(Profiles.ID_A35, Profiles.ID_S_PLUS_8450, Profiles.ID_S_PLUS_9925))
         ) return Offer.UNAVAILABLE
         if ("arm64-v8a" !in abis64 || listOf(model, device).any { it.isBlank() || it.trim().equals("unknown", true) }) {
             return Offer.UNAVAILABLE
