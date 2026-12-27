@@ -1,0 +1,48 @@
+name: sm7150-apk
+on:
+  workflow_dispatch:
+  push:
+    branches: [oneios-sm7150-ikernel]
+  pull_request:
+    branches: [oneios-sm7150-ikernel]
+permissions:
+  contents: read
+concurrency:
+  group: sm7150-apk-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  build-and-test:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    permissions:
+      contents: read
+      packages: read
+    env:
+      GH_PACKAGES_USER: ${{ github.actor }}
+      GH_PACKAGES_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        with:
+          distribution: temurin
+          java-version: 21
+      - uses: gradle/actions/setup-gradle@8da46b539cd8fe6ab27ca75128919a18d757604c # v6.4.1
+        with:
+          cache-provider: basic
+      - name: Configure Android SDK
+        run: |
+          echo "ANDROID_HOME=${ANDROID_HOME:-$ANDROID_SDK_ROOT}" >> "$GITHUB_ENV"
+          echo "ANDROID_SDK_ROOT=${ANDROID_SDK_ROOT:-$ANDROID_HOME}" >> "$GITHUB_ENV"
+          yes | "${ANDROID_HOME:-$ANDROID_SDK_ROOT}/cmdline-tools/latest/bin/sdkmanager" --licenses > /dev/null || true
+      - name: Model and root tests
+        working-directory: app-android
+        run: ./gradlew --console=plain :core:model:test :core:root:test
+      - name: Build OneiOS full debug APK
+        working-directory: app-android
+        run: ./gradlew --console=plain :app:assembleFullDebug
+      - name: Upload OneiOS SM7150 debug APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: OneiOS-SM7150-full-debug
+          path: app-android/app/build/outputs/apk/full/debug/*.apk
+          if-no-files-found: error
